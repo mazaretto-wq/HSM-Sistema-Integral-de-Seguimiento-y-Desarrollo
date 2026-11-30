@@ -85,6 +85,8 @@ node roles-y-permisos.spec.js
 
 | `ficha-historial-filtro-orden.spec.js` | En la ficha de cada jugador, la tabla "Historial de temporadas" (General) ahora tiene un selector de temporada (solo aparece si hay más de una cargada) para ver un solo año, y cada encabezado de columna (Temp./Categoría/PJ/Min/Goles/Asist./Tarj.) ordena esa tabla al tocarlo: el primer click ordena de mayor a menor (▼), un segundo click sobre la misma columna lo invierte a menor a mayor (▲), y tocar otra columna arranca de nuevo en descendente. El filtro y el orden son solo de esta tabla (no tocan el resto de la ficha, como la "Evolución de rendimiento", que sigue usando todo el historial); al abrir la ficha de otro jugador, ambos se resetean |
 
+| `ficha-mapa-calor.spec.js` | En la ficha (solapa General), un "Mapa de calor por posición": sobre la misma cancha que usan Cancha/Pizarra, una mancha radial por cada posición en la que jugó (según el puesto cargado partido a partido en Cargar > Partido, mismo conteo que "Dónde jugó" en Detalle, `pjPorPosicion`), más grande y más intensa cuantos más partidos jugó ahí, con el número de partidos adentro. Usa una coordenada fija por cada una de las 13 posiciones (`POSICION_COORD`), sin depender del esquema táctico de cada partido. Los partidos sin puesto cargado quedan afuera del mapa (se avisa aparte cuántos son, sin contarlos como si fueran un "puesto" más). Sin ningún partido con puesto cargado, avisa que todavía no hay mapa en vez de mostrar la cancha vacía |
+
 ## Si agregás una función nueva a la app
 
 Sumá un archivo `*.spec.js` nuevo (copiá la estructura de cualquiera de los

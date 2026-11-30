@@ -1047,6 +1047,23 @@ const FORMACIONES = {
            ['Enganche',50,38],
            ['Delantero Centro',37,15],['Delantero Centro',63,15]]
 };
+/* coordenada única por posición (igual escala 0-100 que FORMACIONES, con
+   y=92 cerca del propio arco y y=14 cerca del arco rival), para el mapa
+   de calor de la ficha: a diferencia de FORMACIONES (que repite una
+   posición a izquierda y derecha según el esquema), acá hace falta UN
+   solo punto por cada una de las 13 POSICIONES, sin depender de qué
+   esquema se haya usado en cada partido */
+const POSICION_COORD = {
+  'Arquero':                  [50,92],
+  'Lateral Izquierdo':        [15,74], 'Lateral Derecho':        [85,74],
+  'Central Izquierdo':        [38,80], 'Central Derecho':        [62,80],
+  'Mediocampista Defensivo':  [50,62],
+  'Mediocampista Interior':   [50,50],
+  'Volante Izquierdo':        [18,48], 'Volante Derecho':        [82,48],
+  'Enganche':                 [50,36],
+  'Extremo Izquierdo':        [16,22], 'Extremo Derecho':        [84,22],
+  'Delantero Centro':         [50,14]
+};
 
 const ORDENES = [
   {id:'apellido',  nombre:'A-Z'},
@@ -2982,6 +2999,53 @@ function bloquePosiciones(j){
   }
   return h + `</div>`;
 }
+/* mapa de calor: usa el mismo conteo de "dónde jugó" (pjPorPosicion,
+   partido a partido, con el puesto que cargó el DT en Cargar > Partido),
+   pero en vez de barras lo pinta sobre una cancha, una mancha más grande
+   y más intensa cuanto más partidos jugó en esa posición. Los partidos
+   sin puesto cargado ("Sin registrar") no tienen dónde dibujarse, así que
+   quedan afuera del mapa (igual se avisa cuántos son) */
+function bloqueMapaCalor(j){
+  const porPos = pjPorPosicion(j.id).filter(([pos])=>POSICION_COORD[pos]);
+  const sinRegistrar = (pjPorPosicion(j.id).find(([pos])=>pos==='Sin registrar')||[0,0])[1];
+  let h = `<div class="block"><div class="block-title">${icono('cancha')} Mapa de calor por posición</div>`;
+  if (!porPos.length){
+    h += `<div class="empty"><p>Sin partidos con el puesto anotado todavía. Cargá un partido eligiendo el puesto de cada uno (en Cargar &gt; Partido) y acá va a aparecer el mapa.</p></div></div>`;
+    return h;
+  }
+  const max = Math.max(...porPos.map(([,n])=>n));
+  const total = porPos.reduce((a,[,n])=>a+n,0);
+  const manchas = porPos.map(([pos,n])=>{
+    const [x,y] = POSICION_COORD[pos];
+    const cx = (x/100*68).toFixed(1), cy = (y/100*100).toFixed(1);
+    const intensidad = n/max;
+    const r = (5 + intensidad*9).toFixed(1);
+    const opacidad = (0.45 + intensidad*0.5).toFixed(2);
+    return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#heatGrad)" opacity="${opacidad}"/>
+      <text x="${cx}" y="${cy}" font-size="4.2" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#111">${n}</text>`;
+  }).join('');
+  h += `<p class="screen-note">Según el puesto cargado en cada partido jugado (${total} partido${total===1?'':'s'} con dato de puesto${sinRegistrar?`; ${sinRegistrar} más sin puesto cargado, que no entran acá`:''}).</p>
+    <div class="pitch">
+      <svg class="lines" viewBox="0 0 68 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs><radialGradient id="heatGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#EA5B0C" stop-opacity="0.95"/>
+          <stop offset="55%" stop-color="#EA5B0C" stop-opacity="0.45"/>
+          <stop offset="100%" stop-color="#EA5B0C" stop-opacity="0"/>
+        </radialGradient></defs>
+        <g fill="none" stroke="#CFCBC4" stroke-width=".5">
+          <rect x="1.5" y="1.5" width="65" height="97"/>
+          <line x1="1.5" y1="50" x2="66.5" y2="50"/>
+          <circle cx="34" cy="50" r="9"/>
+          <rect x="16" y="1.5" width="36" height="15"/><rect x="16" y="83.5" width="36" height="15"/>
+          <rect x="26" y="1.5" width="16" height="6"/><rect x="26" y="92.5" width="16" height="6"/>
+        </g>
+        ${manchas}
+      </svg>
+    </div>
+    <p class="screen-note" style="margin-top:8px">El número es la cantidad de partidos jugados en esa posición; cuanto más grande y oscura la mancha, más veces jugó ahí.</p>
+  </div>`;
+  return h;
+}
 /* aplica las correcciones tecleadas en Detalle/Historial (clave "itemId|tomaId")
    a la evaluación de esa toma; si no existía evaluación para esa toma la crea */
 async function guardarEdicionFicha(){
@@ -3233,6 +3297,8 @@ function fichaJugador(){
         })() : `<div class="empty"><p>Hace falta cargar alguna temporada anterior para poder comparar.</p></div>`}
       </div>
     </div>`;
+
+    h += bloqueMapaCalor(j);
 
     h += `<div class="perfil-2col">
       <div class="block"><div class="block-title">${icono('cronometro')} Tests físicos (último registro)</div>
