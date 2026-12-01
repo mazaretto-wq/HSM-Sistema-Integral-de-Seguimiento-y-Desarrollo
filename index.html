@@ -3017,12 +3017,13 @@ function bloqueMapaCalor(j){
   const max = Math.max(...porPos.map(([,n])=>n));
   const total = porPos.reduce((a,[,n])=>a+n,0);
   /* cancha horizontal: mismas coordenadas de POSICION_COORD (pensadas para
-     la cancha vertical de Cancha/Pizarra), traspuestas 90° (cx usa lo que
-     allá era "y", cy usa lo que allá era "x") para que entre apaisada y
-     más chica debajo de "Historial de temporadas" */
+     la cancha vertical de Cancha/Pizarra), traspuestas 90° y con el eje
+     invertido para que se lea de izquierda a derecha (arquero a la
+     izquierda, delanteros a la derecha): cx usa "y" dado vuelta
+     (100-y), cy usa lo que allá era "x" */
   const manchas = porPos.map(([pos,n])=>{
     const [x,y] = POSICION_COORD[pos];
-    const cx = y.toFixed(1), cy = (x/100*68).toFixed(1);
+    const cx = (100-y).toFixed(1), cy = (x/100*68).toFixed(1);
     const intensidad = n/max;
     const r = (4 + intensidad*7).toFixed(1);
     const opacidad = (0.45 + intensidad*0.5).toFixed(2);
@@ -3245,7 +3246,6 @@ function fichaJugador(){
       return `<th data-histOrden="${col.key}" style="cursor:pointer;user-select:none">${esc(col.label)}${activo?(view.histOrdenDir==='asc'?' ▲':' ▼'):''}</th>`;
     };
     h += `<div class="perfil-2col">
-      <div>
       <div class="block"><div class="block-title">${icono('trofeo')} Historial de temporadas</div>
         ${esCoord() ? `<button class="linkish" data-ver-crudo="${j.id}" style="font-size:11px;margin-bottom:6px">${view.verCrudoId===j.id?'Ocultar':'Ver'} datos sin procesar (para soporte)</button>
         ${view.verCrudoId===j.id ? `<pre style="font-size:10px;white-space:pre-wrap;word-break:break-all;background:var(--wash);padding:8px;border-radius:6px;max-height:300px;overflow:auto">${esc(JSON.stringify({historial:j.historial, base:j.base}, null, 2))}</pre>` : ''}` : ''}
@@ -3272,8 +3272,7 @@ function fichaJugador(){
         ${filasHistVista.length ? '' : `<div class="empty"><p>Sin datos para esa temporada.</p></div>`}
         ${historialAnio(j, ANIO_ACTUAL).pj ? `<p class="screen-note" style="margin-top:8px">La temporada ${ANIO_ACTUAL} incluye partidos cargados como total del torneo, sin detalle partido a partido.</p>` : ''}
       </div>
-      ${bloqueMapaCalor(j)}
-      </div>
+      <div>
       <div class="block"><div class="block-title">${icono('subiendo')} Evolución de rendimiento</div>
         ${hist.length ? (()=>{
           /* un jugador puede tener más de una fila de historial para el
@@ -3303,6 +3302,8 @@ function fichaJugador(){
             <button class="linkish" data-ev-punto="${esc(activo.anio)}" style="margin-left:6px">cerrar</button></p>`
           : `<p class="screen-note" style="margin-top:4px">Tocá un punto para ver el detalle de esa temporada.</p>`}`;
         })() : `<div class="empty"><p>Hace falta cargar alguna temporada anterior para poder comparar.</p></div>`}
+      </div>
+      ${bloqueMapaCalor(j)}
       </div>
     </div>`;
 
