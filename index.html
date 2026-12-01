@@ -217,6 +217,7 @@ h2.screen-title{font-family:var(--display);font-weight:700;font-size:27px;letter
 
 /* ---- cancha ---- */
 .pitch{position:relative;width:100%;aspect-ratio:68/100;background:var(--wash);border:2px solid var(--ink);border-radius:var(--r);overflow:hidden}
+.pitch.horizontal{aspect-ratio:100/68}
 .pitch svg.lines{position:absolute;inset:0;width:100%;height:100%}
 .slot{position:absolute;transform:translate(-50%,-50%);width:62px;text-align:center}
 .slot .bubble{width:42px;height:42px;margin:0 auto;border-radius:50%;border:2px solid var(--ink);background:var(--paper);display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:600}
@@ -3015,29 +3016,33 @@ function bloqueMapaCalor(j){
   }
   const max = Math.max(...porPos.map(([,n])=>n));
   const total = porPos.reduce((a,[,n])=>a+n,0);
+  /* cancha horizontal: mismas coordenadas de POSICION_COORD (pensadas para
+     la cancha vertical de Cancha/Pizarra), traspuestas 90° (cx usa lo que
+     allá era "y", cy usa lo que allá era "x") para que entre apaisada y
+     más chica debajo de "Historial de temporadas" */
   const manchas = porPos.map(([pos,n])=>{
     const [x,y] = POSICION_COORD[pos];
-    const cx = (x/100*68).toFixed(1), cy = (y/100*100).toFixed(1);
+    const cx = y.toFixed(1), cy = (x/100*68).toFixed(1);
     const intensidad = n/max;
-    const r = (5 + intensidad*9).toFixed(1);
+    const r = (4 + intensidad*7).toFixed(1);
     const opacidad = (0.45 + intensidad*0.5).toFixed(2);
     return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#heatGrad)" opacity="${opacidad}"/>
-      <text x="${cx}" y="${cy}" font-size="4.2" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#111">${n}</text>`;
+      <text x="${cx}" y="${cy}" font-size="5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#111">${n}</text>`;
   }).join('');
   h += `<p class="screen-note">Según el puesto cargado en cada partido jugado (${total} partido${total===1?'':'s'} con dato de puesto${sinRegistrar?`; ${sinRegistrar} más sin puesto cargado, que no entran acá`:''}).</p>
-    <div class="pitch">
-      <svg class="lines" viewBox="0 0 68 100" preserveAspectRatio="none" aria-hidden="true">
+    <div class="pitch horizontal" style="max-width:280px;margin:0 auto">
+      <svg class="lines" viewBox="0 0 100 68" preserveAspectRatio="none" aria-hidden="true">
         <defs><radialGradient id="heatGrad" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stop-color="#EA5B0C" stop-opacity="0.95"/>
           <stop offset="55%" stop-color="#EA5B0C" stop-opacity="0.45"/>
           <stop offset="100%" stop-color="#EA5B0C" stop-opacity="0"/>
         </radialGradient></defs>
         <g fill="none" stroke="#CFCBC4" stroke-width=".5">
-          <rect x="1.5" y="1.5" width="65" height="97"/>
-          <line x1="1.5" y1="50" x2="66.5" y2="50"/>
-          <circle cx="34" cy="50" r="9"/>
-          <rect x="16" y="1.5" width="36" height="15"/><rect x="16" y="83.5" width="36" height="15"/>
-          <rect x="26" y="1.5" width="16" height="6"/><rect x="26" y="92.5" width="16" height="6"/>
+          <rect x="1.5" y="1.5" width="97" height="65"/>
+          <line x1="50" y1="1.5" x2="50" y2="66.5"/>
+          <circle cx="50" cy="34" r="9"/>
+          <rect x="1.5" y="16" width="15" height="36"/><rect x="83.5" y="16" width="15" height="36"/>
+          <rect x="1.5" y="26" width="6" height="16"/><rect x="92.5" y="26" width="6" height="16"/>
         </g>
         ${manchas}
       </svg>
@@ -3240,6 +3245,7 @@ function fichaJugador(){
       return `<th data-histOrden="${col.key}" style="cursor:pointer;user-select:none">${esc(col.label)}${activo?(view.histOrdenDir==='asc'?' ▲':' ▼'):''}</th>`;
     };
     h += `<div class="perfil-2col">
+      <div>
       <div class="block"><div class="block-title">${icono('trofeo')} Historial de temporadas</div>
         ${esCoord() ? `<button class="linkish" data-ver-crudo="${j.id}" style="font-size:11px;margin-bottom:6px">${view.verCrudoId===j.id?'Ocultar':'Ver'} datos sin procesar (para soporte)</button>
         ${view.verCrudoId===j.id ? `<pre style="font-size:10px;white-space:pre-wrap;word-break:break-all;background:var(--wash);padding:8px;border-radius:6px;max-height:300px;overflow:auto">${esc(JSON.stringify({historial:j.historial, base:j.base}, null, 2))}</pre>` : ''}` : ''}
@@ -3265,6 +3271,8 @@ function fichaJugador(){
         </table></div>
         ${filasHistVista.length ? '' : `<div class="empty"><p>Sin datos para esa temporada.</p></div>`}
         ${historialAnio(j, ANIO_ACTUAL).pj ? `<p class="screen-note" style="margin-top:8px">La temporada ${ANIO_ACTUAL} incluye partidos cargados como total del torneo, sin detalle partido a partido.</p>` : ''}
+      </div>
+      ${bloqueMapaCalor(j)}
       </div>
       <div class="block"><div class="block-title">${icono('subiendo')} Evolución de rendimiento</div>
         ${hist.length ? (()=>{
@@ -3297,8 +3305,6 @@ function fichaJugador(){
         })() : `<div class="empty"><p>Hace falta cargar alguna temporada anterior para poder comparar.</p></div>`}
       </div>
     </div>`;
-
-    h += bloqueMapaCalor(j);
 
     h += `<div class="perfil-2col">
       <div class="block"><div class="block-title">${icono('cronometro')} Tests físicos (último registro)</div>
