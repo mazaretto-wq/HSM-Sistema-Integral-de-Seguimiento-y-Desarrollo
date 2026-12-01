@@ -3246,6 +3246,7 @@ function fichaJugador(){
       return `<th data-histOrden="${col.key}" style="cursor:pointer;user-select:none">${esc(col.label)}${activo?(view.histOrdenDir==='asc'?' ▲':' ▼'):''}</th>`;
     };
     h += `<div class="perfil-2col">
+      <div>
       <div class="block"><div class="block-title">${icono('trofeo')} Historial de temporadas</div>
         ${esCoord() ? `<button class="linkish" data-ver-crudo="${j.id}" style="font-size:11px;margin-bottom:6px">${view.verCrudoId===j.id?'Ocultar':'Ver'} datos sin procesar (para soporte)</button>
         ${view.verCrudoId===j.id ? `<pre style="font-size:10px;white-space:pre-wrap;word-break:break-all;background:var(--wash);padding:8px;border-radius:6px;max-height:300px;overflow:auto">${esc(JSON.stringify({historial:j.historial, base:j.base}, null, 2))}</pre>` : ''}` : ''}
@@ -3271,6 +3272,15 @@ function fichaJugador(){
         </table></div>
         ${filasHistVista.length ? '' : `<div class="empty"><p>Sin datos para esa temporada.</p></div>`}
         ${historialAnio(j, ANIO_ACTUAL).pj ? `<p class="screen-note" style="margin-top:8px">La temporada ${ANIO_ACTUAL} incluye partidos cargados como total del torneo, sin detalle partido a partido.</p>` : ''}
+      </div>
+      <div class="block"><div class="block-title">${icono('grupo')} Posición en el plantel</div>
+        <div class="stat-grid">
+          <div class="stat"><div class="stat-label">Ranking general</div><div class="stat-value">#${pos.general}</div></div>
+          <div class="stat"><div class="stat-label">${pos.categoria?'En '+esc(pos.categoria):'En su categoría'}</div>
+            <div class="stat-value">${pos.enCategoria?'#'+pos.enCategoria:'—'}</div></div>
+        </div>
+        <p class="screen-note" style="margin-top:8px">Por goles + asistencias de la temporada, sobre ${pos.totalGeneral} jugadores del club${pos.categoria?` (${pos.totalCategoria} en ${esc(pos.categoria)})`:''}.</p>
+      </div>
       </div>
       <div>
       <div class="block"><div class="block-title">${icono('subiendo')} Evolución de rendimiento</div>
@@ -3324,15 +3334,7 @@ function fichaJugador(){
         </div>
         <p class="screen-note" style="margin-top:8px">La barra compara contra el mejor de ${esc(propiaCat||'su categoría')} en ese test.</p>
       </div>
-      <div class="block"><div class="block-title">${icono('grupo')} Posición en el plantel</div>
-        <div class="stat-grid">
-          <div class="stat"><div class="stat-label">Ranking general</div><div class="stat-value">#${pos.general}</div></div>
-          <div class="stat"><div class="stat-label">${pos.categoria?'En '+esc(pos.categoria):'En su categoría'}</div>
-            <div class="stat-value">${pos.enCategoria?'#'+pos.enCategoria:'—'}</div></div>
-        </div>
-        <p class="screen-note" style="margin-top:8px">Por goles + asistencias de la temporada, sobre ${pos.totalGeneral} jugadores del club${pos.categoria?` (${pos.totalCategoria} en ${esc(pos.categoria)})`:''}.</p>
-      </div>
-    </div>`;
+      <div>`;
 
     const METRICAS_DETALLE = [
       { id:'pj', nombre:'Partidos' }, { id:'goles', nombre:'Goles' }, { id:'asistencias', nombre:'Asistencias' },
@@ -3361,6 +3363,7 @@ function fichaJugador(){
       }).join('')}</div>`;
     }
     h += `<div class="gap"></div><button class="btn btn-ghost" data-irFichaTab="historial">Ver historial completo →</button></div>`;
+    h += `</div></div>`;  /* cierra columna derecha de este 2col + el 2col (Tests físicos / Detalle de rendimiento) */
 
     h += `</div>`;  /* cierra columna derecha */
     h += `</div>`;  /* cierra perfil-grid */
