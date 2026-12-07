@@ -30,8 +30,14 @@ await pg.click('.tabs button:has-text("Test físicos")'); await pg.waitForTimeou
 await pg.click('[data-testTipo="cooper"]'); await pg.waitForTimeout(300);
 await pg.click('[data-registrarTest]'); await pg.waitForTimeout(300);
 await pg.fill('#test-fecha','2032-05-10');
+// Uno corre más distancia pero en más tiempo (1800m/6min=18km/h); Dos corre
+// menos distancia pero en bastante menos tiempo (1500m/4min=22.5km/h): en
+// velocidad promedio (lo que ahora se compara) Dos queda primero, aunque en
+// distancia cruda Uno tenía más — así se prueba que de verdad estandariza
 await pg.fill(`[data-testValor="${ids.a}"]`, '1800');
+await pg.fill(`[data-testMin="${ids.a}"]`, '6');
 await pg.fill(`[data-testValor="${ids.bb}"]`, '1500');
+await pg.fill(`[data-testMin="${ids.bb}"]`, '4');
 // Toma.Tres se deja sin valor a propósito
 await pg.click('#guardarTest'); await pg.waitForTimeout(400);
 
@@ -40,8 +46,12 @@ t('Vuelve al detalle del test, con la toma de mayo listada', (await pg.locator('
 await pg.locator('[data-testToma]', { hasText: /mayo/i }).click(); await pg.waitForTimeout(300);
 t('Entra al detalle de la toma', (await pg.locator('h2.screen-title').innerText()).toLowerCase().includes('mayo'));
 t('Lista a los 3 jugadores (incluido el que no tiene resultado)', (await pg.locator('.roster .row').count())>=3);
-t('Toma Uno (1800, el mejor en Cooper) aparece primero', (await pg.locator('.roster .row').first().locator('.row-name').innerText()).includes('UNO'));
-t('Toma Uno muestra su valor con unidad (con separador de miles)', (await pg.locator('.roster .row').first().locator('.score').innerText()).includes('1.800'));
+t('Toma Dos (22.5 km/h) aparece primero, aunque corrió menos metros que Uno (estandariza por velocidad, no por distancia cruda)',
+  (await pg.locator('.roster .row').first().locator('.row-name').innerText()).includes('DOS'));
+t('Toma Dos muestra la velocidad promedio en km/h (no la distancia cruda)',
+  (await pg.locator('.roster .row').first().locator('.score').innerText()).includes('22,5'));
+t('...y de paso se ve la distancia y los minutos cargados',
+  (await pg.locator('.roster .row').first().innerText()).includes('1.500 m en 4\''));
 const textoCompleto = await pg.locator('.roster').innerText();
 t('Toma Tres (sin resultado) aparece como "Sin resultado"', /TRES[\s\S]*Sin resultado/i.test(textoCompleto) || textoCompleto.toUpperCase().includes('SIN RESULTADO'));
 

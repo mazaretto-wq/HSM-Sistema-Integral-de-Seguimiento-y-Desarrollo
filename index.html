@@ -970,10 +970,20 @@ const POSICIONES = ['Arquero','Lateral Derecho','Central Derecho','Central Izqui
 const POS_SEGMENTOS = ['Defensores','Mediocampistas','Delanteros'];
 
 const FISICO = [
-  {id:'cooper', nombre:'Cooper 6 min',   unidad:'m', mejor:'alto'},
+  {id:'cooper', nombre:'Cooper',   unidad:'m', mejor:'alto'},
   {id:'yoyo',   nombre:'Yo-Yo IR1',      unidad:'m', mejor:'alto'},
   {id:'v30',    nombre:'Velocidad 30 m', unidad:'s', mejor:'bajo', dec:2}
 ];
+/* el Cooper se corre en una cantidad de minutos que puede variar de una
+   toma a otra (no siempre los mismos 6 de antes): para que dos tomas se
+   puedan comparar de verdad, no alcanza con la distancia cruda, hace
+   falta la velocidad promedio (km/h). Si una toma vieja no tiene los
+   minutos cargados, se asume el estándar del club de siempre (6) */
+function velocidadCooper(reg){
+  if (!reg || typeof reg.cooper!=='number') return null;
+  const min = typeof reg.cooperMin==='number' && reg.cooperMin>0 ? reg.cooperMin : 6;
+  return (reg.cooper/1000)/(min/60);
+}
 const TECNICO = [
   {id:'control',   nombre:'Control y pase'},
   {id:'remate',    nombre:'Remate'},
@@ -1107,7 +1117,7 @@ let view = { tab:'plantel', categoria:'Todas', jugadorId:null, form:null, jugado
              sub:'sesiones', faseFiltro:'Todas', sesionId:null, ejercicioId:null, draft:null,
              editJugador:null, partidoCat:null, partidoFecha:null, partidoRival:'', partidoEsquema:null, orden:'apellido', fichaTab:'general', fichaEditando:false, fichaDetalleMetric:'pj', edicionesPendientes:{}, fotoEditor:null, puerta:null, claveMal:false, dniMal:false, dtDni:null, fondoHome:null,
              evolucionOcultas:{}, evolucionActivo:null, verCrudoId:null,
-             categoriaAjena:null, testFisico:null, testFecha:null, testFisicoCategoria:null, testRegistrando:false, testValores:{}, testToma:null, rutinaCategoria:null, rutinaSubiendo:false,
+             categoriaAjena:null, testFisico:null, testFecha:null, testFisicoCategoria:null, testRegistrando:false, testValores:{}, testMinutos:{}, testToma:null, rutinaCategoria:null, rutinaSubiendo:false,
              fixtureCategoria:null, fixtureVista:'tabla', fixtureMes:null, fixtureLinkEditando:null, fxLocal:null,
              nuevoJugadorPaso:null, nuevoJugadorCat:null, nuevoJugadorBuscar:'', catBuscar:'',
              histAnioFiltro:'Todas', histOrdenCol:null, histOrdenDir:'desc',
@@ -1685,7 +1695,7 @@ function aMejorar(j){
 function fisicoUltimo(id){
   const evs = evalsDe(id), out = {};
   FISICO.forEach(f=>{ for (let i=evs.length-1;i>=0;i--){
-    if (typeof evs[i][f.id]==='number'){ out[f.id]=evs[i][f.id]; break; } } });
+    if (typeof evs[i][f.id]==='number'){ out[f.id]=evs[i][f.id]; out[f.id+'Reg']=evs[i]; break; } } });
   return out;
 }
 /* último valor de cada ítem técnico-táctico (para el gráfico de telaraña) */
@@ -1718,10 +1728,14 @@ function posicionPlantel(j){
   return { general, totalGeneral: tabla.length, enCategoria, totalCategoria, categoria: propia };
 }
 /* qué tan bien está ese valor de test físico frente al resto de su
-   categoría: 100% = el mejor de la categoría en ese test */
+   categoría: 100% = el mejor de la categoría en ese test. En Cooper el
+   "valor" a comparar es la velocidad promedio (quien lo pasó este
+   "valor" ya viene normalizado), no la distancia cruda: dos jugadores
+   corridos en tiempos distintos recién se pueden comparar así */
 function pctFisicoCategoria(item, valor, roster){
   if (valor===null || valor===undefined) return 0;
-  const vals = roster.map(p=>ultimoParItem(p.id, item.id).actual).filter(v=>v!==null && v>0);
+  const valorDe = p => item.id==='cooper' ? velocidadCooper(ultimoParItem(p.id, item.id).actualReg) : ultimoParItem(p.id, item.id).actual;
+  const vals = roster.map(valorDe).filter(v=>v!==null && v>0);
   if (!vals.length) return 0;
   if (item.mejor==='alto'){ const max=Math.max(...vals); return max>0?Math.min(100,Math.round(valor/max*100)):0; }
   const min=Math.min(...vals); return valor>0?Math.min(100,Math.round(min/valor*100)):0;
@@ -2807,6 +2821,17 @@ function pantallaTestFisicosLista(){
   h += `</div>`;
   app.innerHTML = h;
 }
+/* para el Cooper, el valor que de verdad se compara/promedia es la
+   velocidad (km/h), no la distancia cruda: dos tomas con minutos
+   distintos recién ahí son comparables. Para los otros tests, el valor
+   de siempre. */
+function valorComparableItem(item, reg){
+  if (!reg) return null;
+  if (item.id==='cooper') return velocidadCooper(reg);
+  return typeof reg[item.id]==='number' ? reg[item.id] : null;
+}
+function unidadComparableItem(item){ return item.id==='cooper' ? 'km/h' : item.unidad; }
+function decComparableItem(item){ return item.id==='cooper' ? 1 : (item.dec||0); }
 function pantallaTestFisicoDetalle(){
   const cat = categoriaActivaTest();
   const item = FISICO.find(f=>f.id===view.testFisico);
@@ -2815,7 +2840,7 @@ function pantallaTestFisicoDetalle(){
   const plantel = planteldeCategoria(cat);
   let h = `<button class="back" data-back="1">← Test físicos</button>
     <h2 class="screen-title">${esc(item.nombre)}</h2>
-    <p class="screen-note">${esc(cat)} · se mide en ${esc(item.unidad)}${item.mejor==='alto'?' · mejor cuanto más alto':' · mejor cuanto más bajo'}</p>
+    <p class="screen-note">${esc(cat)} · se mide en ${esc(unidadComparableItem(item))}${item.mejor==='alto'?' · mejor cuanto más alto':' · mejor cuanto más bajo'}</p>
     <div class="block"><button class="btn btn-naranja" data-registrarTest="1">Registrar test</button></div>`;
   if (!tomas.length){
     h += `<div class="empty"><p>Todavía no hay tomas registradas de este test para ${esc(cat)}.</p></div>`;
@@ -2824,13 +2849,13 @@ function pantallaTestFisicoDetalle(){
     tomas.forEach(t=>{
       const vals = plantel.map(j=>{
         const reg = db.evaluaciones.find(e=>e.jugadorId===j.id && e.tomaId===t.id);
-        return reg && typeof reg[item.id]==='number' ? reg[item.id] : null;
+        return valorComparableItem(item, reg);
       }).filter(v=>v!==null);
       const prom = vals.length ? (vals.reduce((a,b)=>a+b,0)/vals.length) : null;
       h += `<button class="row" data-testToma="${t.id}">
         <span class="row-main"><span class="row-name">${esc(nombreToma(t.id))}</span>
         <span class="row-meta"><span>${vals.length} de ${plantel.length} jugadores</span></span></span>
-        ${prom!==null?`<span class="score">${milesFix(prom, item.dec)}</span>`:''}
+        ${prom!==null?`<span class="score">${milesFix(prom, decComparableItem(item))}</span>`:''}
         <span style="color:var(--ink-2)">›</span>
       </button>`;
     });
@@ -2847,7 +2872,7 @@ function pantallaTestTomaDetalle(){
   const plantel = planteldeCategoria(cat);
   const filas = plantel.map(j=>{
     const reg = db.evaluaciones.find(e=>e.jugadorId===j.id && e.tomaId===toma.id);
-    return { j, v: reg && typeof reg[item.id]==='number' ? reg[item.id] : null };
+    return { j, reg, v: valorComparableItem(item, reg) };
   }).sort((a,b)=>{
     if (a.v===null && b.v===null) return (a.j.apellido||'').localeCompare(b.j.apellido||'');
     if (a.v===null) return 1;
@@ -2859,17 +2884,19 @@ function pantallaTestTomaDetalle(){
 
   let h = `<button class="back" data-back="1">← ${esc(item.nombre)}</button>
     <h2 class="screen-title">${esc(nombreToma(toma.id))}</h2>
-    <p class="screen-note">${esc(item.nombre)} · ${esc(cat)}${prom!==null?` · promedio ${milesFix(prom, item.dec)} ${esc(item.unidad)}`:''}</p>`;
+    <p class="screen-note">${esc(item.nombre)} · ${esc(cat)}${prom!==null?` · promedio ${milesFix(prom, decComparableItem(item))} ${esc(unidadComparableItem(item))}`:''}</p>`;
 
   if (!plantel.length){
     h += `<div class="empty"><p>No hay jugadores en ${esc(cat)}.</p></div>`;
   } else {
     h += `<div class="roster">` + filas.map((x,i)=>{
-      const valorTexto = x.v!==null ? milesFix(x.v, item.dec)+' '+item.unidad : '—';
+      const valorTexto = x.v!==null ? milesFix(x.v, decComparableItem(item))+' '+unidadComparableItem(item) : '—';
+      const crudo = item.id==='cooper' && x.reg && typeof x.reg.cooper==='number'
+        ? `${milesFix(x.reg.cooper,0)} m en ${typeof x.reg.cooperMin==='number'?x.reg.cooperMin:6}'` : '';
       return `<button class="row" data-jugador="${x.j.id}">
         ${avatarJugador(x.j)}
         <span class="row-main"><span class="row-name">${esc(nomb(x.j))}</span>
-        <span class="row-meta"><span>${x.v!==null?`${i+1}º de ${conValor.length}`:'Sin resultado'}</span></span></span>
+        <span class="row-meta"><span>${x.v!==null?`${i+1}º de ${conValor.length}`:'Sin resultado'}</span>${crudo?`<span>${esc(crudo)}</span>`:''}</span></span>
         <span class="score">${esc(valorTexto)}</span>
       </button>`;
     }).join('') + `</div>`;
@@ -2887,6 +2914,7 @@ function pantallaRegistrarTest(){
   let h = `<button class="back" data-back="1">← ${esc(item.nombre)}</button>
     <h2 class="screen-title">Registrar ${esc(item.nombre)}</h2>
     <p class="screen-note">${esc(cat)}. Los valores quedan en la ficha de cada jugador, como cualquier otra toma.</p>
+    ${item.id==='cooper' ? `<p class="screen-note" style="margin-top:-10px">Cargá también los minutos evaluados de cada uno (6 si lo dejás vacío): la app calcula sola la velocidad promedio para poder comparar aunque el tiempo no sea siempre el mismo.</p>` : ''}
     <div class="field"><label class="label" for="test-fecha">Fecha</label>
       <input type="date" id="test-fecha" value="${esc(view.testFecha)}"></div>`;
   if (!plantel.length){
@@ -2897,12 +2925,18 @@ function pantallaRegistrarTest(){
       const guardado = reg && typeof reg[item.id]==='number' ? reg[item.id] : '';
       const pendiente = view.testValores[j.id];
       const val = pendiente!==undefined ? pendiente : guardado;
+      const minGuardado = reg && typeof reg.cooperMin==='number' ? reg.cooperMin : '';
+      const minPendiente = view.testMinutos[j.id];
+      const valMin = minPendiente!==undefined ? minPendiente : minGuardado;
       return `<div class="row">
         ${avatarJugador(j)}
         <span class="row-main"><span class="row-name">${esc(nomb(j))}</span></span>
         <input type="number" inputmode="decimal" step="${step}"
           data-testValor="${j.id}" value="${esc(val)}" placeholder="${esc(item.unidad)}"
           style="width:90px;text-align:right;padding:8px 10px">
+        ${item.id==='cooper' ? `<input type="number" inputmode="decimal" step="0.5"
+          data-testMin="${j.id}" value="${esc(valMin)}" placeholder="6 min"
+          style="width:70px;text-align:right;padding:8px 10px;margin-left:6px">` : ''}
       </div>`;
     }).join('')+`</div>`;
     h += `<div class="block"><button class="btn btn-naranja" id="guardarTest">Guardar resultados</button></div>`;
@@ -2923,14 +2957,14 @@ function nombreToma(id){
    buscando cada uno de forma independiente por si no se cargan siempre juntos */
 function ultimoParItem(id, itemId){
   const evs = evalsDe(id);
-  let actual=null, actualToma=null, anterior=null;
+  let actual=null, actualToma=null, actualReg=null, anterior=null;
   for (let i=evs.length-1; i>=0; i--){
     const v = evs[i][itemId];
     if (typeof v!=='number') continue;
-    if (actual===null){ actual = v; actualToma = evs[i].tomaId; }
+    if (actual===null){ actual = v; actualToma = evs[i].tomaId; actualReg = evs[i]; }
     else { anterior = v; break; }
   }
-  return { actual, actualToma, anterior };
+  return { actual, actualToma, actualReg, anterior };
 }
 /* bloque "estado actual": último valor de cada ítem de la categoría, con
    la comparación contra la toma anterior debajo, para ver de un vistazo
@@ -2961,8 +2995,10 @@ function bloqueEstadoActual(j, titulo, items){
       const flecha = dif===0?'→':(mejora?'↑':'↓');
       d = `<span class="dlt ${dif===0?'flat':(mejora?'up':'down')}">${flecha} ${dif>0?'+':''}${dif.toFixed(f.dec)}</span>`;
     }
+    const velCooper = f.id==='cooper' ? velocidadCooper(f.actualReg) : null;
     h += `<tr><td>${etiqueta}</td>
-      <td class="val" style="color:${col}">${f.escala?f.actual.toFixed(f.dec):milesFix(f.actual,f.dec)}${d}</td></tr>`;
+      <td class="val" style="color:${col}">${f.escala?f.actual.toFixed(f.dec):milesFix(f.actual,f.dec)}${d}
+      ${velCooper!==null?`<br><span class="flat" style="font-family:var(--mono);font-size:10px">${milesFix(velCooper,1)} km/h prom.</span>`:''}</td></tr>`;
   });
   return h + `</tbody></table></div></div>`;
 }
@@ -3086,21 +3122,31 @@ async function guardarValoresTestFisico(){
   let toma = db.tomas.find(t=>(t.fecha||'').slice(0,7)===ym);
   if (!toma){ toma = { id:uid(), nombre:nombreMes(ym), fecha:ym+'-01' }; db.tomas.push(toma); }
   let cambios = 0;
-  Object.entries(view.testValores).forEach(([jugadorId, raw])=>{
-    const v = String(raw).trim();
+  const jugadorIds = new Set([...Object.keys(view.testValores), ...(item.id==='cooper'?Object.keys(view.testMinutos):[])]);
+  jugadorIds.forEach(jugadorId=>{
+    const raw = view.testValores[jugadorId];
+    const v = raw!==undefined ? String(raw).trim() : undefined;
     let reg = db.evaluaciones.find(e=>e.jugadorId===jugadorId && e.tomaId===toma.id);
     if (v===''){
       if (reg && reg[item.id]!==undefined){ delete reg[item.id]; cambios++; }
-      return;
+    } else if (v!==undefined){
+      const n = Number(v);
+      if (Number.isFinite(n)){
+        if (!reg){ reg = { id:uid(), jugadorId, tomaId:toma.id, fecha }; db.evaluaciones.push(reg); }
+        if (reg[item.id]!==n){ reg[item.id]=n; reg.fecha=fecha; cambios++; }
+      }
     }
-    const n = Number(v);
-    if (!Number.isFinite(n)) return;
-    if (!reg){ reg = { id:uid(), jugadorId, tomaId:toma.id, fecha }; db.evaluaciones.push(reg); }
-    if (reg[item.id]!==n){ reg[item.id]=n; reg.fecha=fecha; cambios++; }
+    if (item.id==='cooper' && view.testMinutos[jugadorId]!==undefined){
+      const rawMin = String(view.testMinutos[jugadorId]).trim();
+      if (rawMin!==''){
+        const nMin = Number(rawMin);
+        if (Number.isFinite(nMin) && reg && reg.cooperMin!==nMin){ reg.cooperMin=nMin; cambios++; }
+      }
+    }
   });
   if (!cambios) return toast('No cargaste ningún valor');
   await Store.save(db);
-  view.testRegistrando = false; view.testValores = {};
+  view.testRegistrando = false; view.testValores = {}; view.testMinutos = {};
   toast(`${cambios} resultado${cambios===1?'':'s'} guardado${cambios===1?'':'s'}`);
   render();
 }
@@ -3322,11 +3368,14 @@ function fichaJugador(){
         <div class="fisico-tests">
         ${FISICO.map(f=>{
           const v = fis[f.id];
-          const pct = v!==undefined ? pctFisicoCategoria(f, v, roster) : 0;
+          const velCooper = f.id==='cooper' ? velocidadCooper(fis.cooperReg) : null;
+          const valorComparado = f.id==='cooper' ? velCooper : v;
+          const pct = v!==undefined ? pctFisicoCategoria(f, valorComparado, roster) : 0;
           const emoji = icono(f.id==='cooper'?'cronometro':f.id==='yoyo'?'correr':'rayo');
           return `<div class="fisico-test">
             <div class="fisico-test-label">${emoji} ${esc(f.nombre)}</div>
             <div class="fisico-test-value">${v!==undefined?milesFix(v,f.dec)+' '+esc(f.unidad):'—'}</div>
+            ${velCooper!==null?`<div class="screen-note" style="margin:-4px 0 4px">${milesFix(velCooper,1)} km/h promedio</div>`:''}
             <div style="height:7px;background:var(--wash);border-radius:99px;overflow:hidden">
               <div style="height:100%;width:${pct}%;background:var(--naranja);border-radius:99px"></div></div>
           </div>`;
@@ -3506,7 +3555,9 @@ function fichaJugador(){
               const flecha = dif===0?'→':(mejora?'↑':'↓');
               d = `<span class="dlt ${dif===0?'flat':(mejora?'up':'down')}">${flecha} ${dif>0?'+':''}${dif.toFixed(i.dec)}</span>`;
             }
-            h += `<td class="val" style="color:${col}">${i.escala?v.toFixed(i.dec):milesFix(v,i.dec)}${d}</td>`;
+            const velCooper = i.id==='cooper' ? velocidadCooper(e) : null;
+            h += `<td class="val" style="color:${col}">${i.escala?v.toFixed(i.dec):milesFix(v,i.dec)}${d}
+              ${velCooper!==null?`<br><span class="flat" style="font-family:var(--mono);font-size:10px">${milesFix(velCooper,1)} km/h</span>`:''}</td>`;
           });
           h += `</tr>`;
         });
@@ -4154,6 +4205,11 @@ function formEvaluacion(){
     ${tFisico ? `
       <div class="field"><label class="label" for="f-${tFisico.id}">${esc(tFisico.nombre)}<em>${esc(tFisico.unidad)}</em></label>
         <input type="number" inputmode="decimal" step="${tFisico.dec?'0.01':'1'}" id="f-${tFisico.id}" value="${esc(valorFisico)}" placeholder="vacío si no se tomó"></div>
+      ${tFisico.id==='cooper' ? `
+      <div class="field"><label class="label" for="f-cooperMin">Minutos evaluados<em>6 si lo dejás vacío</em></label>
+        <input type="number" inputmode="decimal" step="0.5" id="f-cooperMin" value="${esc(regActual && typeof regActual.cooperMin==='number' ? regActual.cooperMin : '')}" placeholder="6"></div>
+      <p class="screen-note" style="margin-top:-10px">Con la distancia y los minutos, la app calcula sola la velocidad promedio (km/h) para poder comparar aunque el tiempo de la prueba no sea siempre el mismo.</p>
+      ` : ''}
     ` : `
       <div class="block-title">Técnico-táctico</div>
       ${TECNICO.map(t=>escala(t.id,t.nombre)).join('')}
@@ -5876,7 +5932,7 @@ document.getElementById('rolebox').addEventListener('click', async e=>{
 function cambiarTab(tab){
   view.tab=tab; view.jugadorId=null; view.form=null; view.slotAbierto=null; view.editJugador=null;
   view.sesionId=null; view.ejercicioId=null; view.draft=null;
-  view.categoriaAjena=null; view.testFisico=null; view.testRegistrando=false; view.testValores={}; view.testFisicoCategoria=null; view.testToma=null;
+  view.categoriaAjena=null; view.testFisico=null; view.testRegistrando=false; view.testValores={}; view.testMinutos={}; view.testFisicoCategoria=null; view.testToma=null;
   marcarTab(tab); window.scrollTo(0,0); render();
 }
 document.querySelector('.tabs').addEventListener('click', e=>{
@@ -5989,6 +6045,9 @@ app.addEventListener('input', e=>{
   }
   if (e.target.hasAttribute('data-testValor')){
     view.testValores[e.target.getAttribute('data-testValor')] = e.target.value;
+  }
+  if (e.target.hasAttribute('data-testMin')){
+    view.testMinutos[e.target.getAttribute('data-testMin')] = e.target.value;
   }
   if (e.target.closest('.pl-tabla') && ['goles','asistencias','amarillas','rojas','minutos'].includes(e.target.dataset.campo)){
     actualizarTotalesPartido();
@@ -6280,7 +6339,7 @@ app.addEventListener('click', async e=>{
   if (t.closest('[data-back]')){
     if (view.jugadorId){ view.jugadorId=null; view.fichaEditando=false; view.lesionForm=false; }
     else if (view.categoriaAjena) view.categoriaAjena=null;
-    else if (view.testRegistrando){ view.testRegistrando=false; view.testValores={}; }
+    else if (view.testRegistrando){ view.testRegistrando=false; view.testValores={}; view.testMinutos={}; }
     else if (view.testToma) view.testToma=null;
     else if (view.testFisico) view.testFisico=null;
     else if (view.testFisicoCategoria && esCoord()) view.testFisicoCategoria=null;
@@ -6545,7 +6604,7 @@ app.addEventListener('click', async e=>{
   const filaTestToma = t.closest('[data-testToma]');
   if (filaTestToma){ view.testToma = filaTestToma.dataset.testtoma; window.scrollTo(0,0); return render(); }
   if (t.closest('[data-registrarTest]')){
-    view.testRegistrando = true; view.testValores = {}; view.testFecha = view.testFecha || hoy();
+    view.testRegistrando = true; view.testValores = {}; view.testMinutos = {}; view.testFecha = view.testFecha || hoy();
     window.scrollTo(0,0); return render();
   }
   if (t.id==='guardarTest'){ return guardarValoresTestFisico(); }
@@ -6791,6 +6850,7 @@ async function guardarRegistro(tipo){
     if (nuevo) reg = { id:uid(), jugadorId, tomaId:toma.id, fecha };
     let alguno = false;
     FISICO.forEach(t=>{ const v=leerNum('f-'+t.id); if(v!==null){ reg[t.id]=v; alguno=true; } });
+    const cooperMin = leerNum('f-cooperMin'); if (cooperMin!==null) reg.cooperMin = cooperMin;
     [...TECNICO,...CONDUCTA].forEach(t=>{ const v=leerEsc(t.id); if(v!==null){ reg[t.id]=v; alguno=true; } });
     if (!alguno) return toast('Cargá al menos un dato');
     if (nuevo) db.evaluaciones.push(reg); else reg.fecha = fecha;
